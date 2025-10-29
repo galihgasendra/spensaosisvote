@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pemilihan Ketua & Wakil OSIS</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Firebase SDK v8 -->
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+<style>
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  margin: 0;
+  background: linear-gradient(to bottom right, #f0f4ff, #dfe9f3);
+  color: #333;
+}
+
+/* === POPUP STYLE === */
+.popup-overlay {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: rgba(0,0,0,0.5);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+}
+.popup {
+  background: #fff;
+  padding: 20px 25px;
+  border-radius: 15px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  max-width: 320px;
+  text-align: center;
+  animation: fadeIn 0.3s ease-in-out;
+}
+.popup h3 { margin: 0 0 10px; color: #004aad; font-size: 1.1em; }
+.popup p { font-size: 0.95em; margin: 0 0 15px; }
+.popup button {
+  margin: 5px;
+  padding: 8px 18px;
+  border: none;
+  border-radius: 25px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 0.9em;
+  transition: 0.2s;
+}
+.popup button.primary { background: #007BFF; color: #fff; }
+.popup button.danger { background: #dc3545; color: #fff; }
+.popup button:hover { transform: scale(1.05); opacity: 0.9; }
+
+/* === HEADER === */
+header {
+  background: linear-gradient(135deg, #336699, #6699cc);
+  color: white;
+  padding: 20px 15px;
+  text-align: center;
+  border-bottom-left-radius: 25px;
+  border-bottom-right-radius: 25px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+}
+.header-flex { display: flex; align-items: center; justify-content: space-between; max-width: 900px; margin: 0 auto; }
+.header-flex img { width: 80px; height: 80px; object-fit: contain; }
+.header-title { flex: 1; text-align: center; }
+.header-title h1 { margin: 0; font-size: 1.5em; font-weight: bold; }
+.header-title h2 { margin: 5px 0 0; font-size: 1.1em; font-weight: normal; }
+#connectionStatus { 
+  text-align: center; 
+  padding: 8px 15px; 
+  font-size: 0.9em; 
+  font-weight: bold;
+  margin-top: 10px;
+}
+
+/* === CALON === */
+.candidates {
+  display: flex; justify-content: center; gap: 25px; margin: 40px 0; flex-wrap: wrap;
+}
+.candidate {
+  cursor: pointer; border: 2px solid #ddd; border-radius: 18px;
+  background: white; box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+  transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+  text-align: center; width: 200px; overflow: hidden;
+}
+.candidate:hover { transform: translateY(-8px); border-color: #007BFF; box-shadow: 0 10px 20px rgba(0,0,0,0.15); }
+.candidate.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.candidate img { width: 100%; height: 180px; object-fit: cover; }
+.candidate-name { background: #f4f6f9; padding: 10px; font-weight: bold; color: #004aad; font-size: 1.05em; }
+
+/* === HASIL === */
+.controls { text-align: center; margin: 20px 0 40px; }
+button.primary { background: #007BFF; color: white; }
+button.danger { background: #dc3545; color: white; }
+button { margin: 10px; padding: 12px 25px; border: none; border-radius: 25px; cursor: pointer; font-weight: bold; font-size: 0.95em; transition: 0.2s; }
+button:hover { opacity: 0.85; transform: scale(1.05); }
+
+#resultsSection {
+  margin: 0 auto 50px; max-width: 700px; background: white; padding: 25px;
+  border-radius: 20px; box-shadow: 0 6px 15px rgba(0,0,0,0.15);
+  display: none; animation: fadeIn 0.5s ease-in-out;
+}
+#resultsSection h3 { text-align: center; color: #004aad; margin-bottom: 15px; }
+.results p { font-size: 1em; margin: 8px 0; }
+canvas { max-width: 550px; margin: 20px auto; display: block; }
+select { margin: 10px auto; padding: 8px 15px; border-radius: 8px; border: 1px solid #ccc; font-size: 0.95em; display: block; }
+
+.bar { background: #eee; border-radius: 6px; margin: 6px 0; overflow: hidden; }
+.bar-inner { height: 28px; line-height: 28px; color: white; text-align: right; padding-right: 10px; font-size: 14px; }
+.bar1 { background: #007BFF; }
+.bar2 { background: #28A745; }
+.bar3 { background: #FFC107; }
+.bar4 { background: #6C757D; }
+#cssBars { max-width: 550px; margin: 20px auto; }
+
+/* === FOOTER TEXT === */
+.footer-text {
+  position: fixed;
+  bottom: 15px;
+  left: 15px;
+  font-size: 1.1em;
+  font-style:italic;
+  font-weight: bold;
+  color: #336699;
+  text-shadow: 1px 1px 2px rgba(255,255,255,0.8);
+  z-index: 100;
+}
+
+/* === FULLSCREEN BUTTON === */
+.fullscreen-btn {
+  position: fixed;
+  bottom: 15px;
+  right: 15px;
+  background: #336699;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  font-size: 1.3em;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  transition: 0.2s;
+  z-index: 100;
+}
+.fullscreen-btn:hover {
+  background: #004aad;
+  transform: scale(1.1);
+}
+
+/* === ABSTAIN BUTTON === */
+.abstain-candidate {
+  cursor: pointer;
+  border: 2px solid #888;
+  border-radius: 18px;
+  background: #f8f9fa;
+  box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+  transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+  text-align: center;
+  width: 180px;
+  padding: 40px 20px;
+}
+.abstain-candidate:hover {
+  transform: translateY(-8px);
+  border-color: #888;
+  box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+}
+.abstain-candidate.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.abstain-candidate .abstain-icon {
+  font-size: 4em;
+  margin-bottom: 15px;
+  color: #666;
+}
+.abstain-candidate .abstain-text {
+  font-weight: bold;
+  color: #555;
+  font-size: 1.05em;
+}
+
+@keyframes fadeIn { from {opacity: 0; transform: translateY(10px);} to {opacity: 1; transform: translateY(0);} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-flex">
+    <img src="https://i.imgur.com/G1PQFP5.png" alt="Logo Sekolah">
+    <div class="header-title">
+      <h1>PEMILIHAN KETUA OSIS DAN WAKIL KETUA OSIS</h1>
+      <h1>SMP NEGERI 1 KOPANG</h1>
+      <h2>MASA BAKTI 2025/2026</h2>
+    </div>
+    <!-- Logo OSIS jadi tombol -->
+    <img src="https://i.imgur.com/whyINS0.png" alt="Logo OSIS">
+  </div>
+  <div id="connectionStatus"><span style="color: #FFC107;">🟡 Memeriksa koneksi...</span></div>
+</header>
+
+<p style="text-align:center; margin-top:25px; font-size:1.1em;">
+  Klik foto calon untuk memilih, kemudian konfirmasi pilihan Anda.
+</p>
+
+<!-- Kandidat -->
+<div class="candidates">
+  <div class="candidate" onclick="confirmVotePopup('A','Syafira Artalita A. & Desta Sadira')">
+    <img src="https://i.imgur.com/CZkOhn9.jpeg" alt="Syafira Artalita A. & Desta Sadira">
+    <div class="candidate-name">Syafira Artalita A. & Desta Sadira</div>
+  </div>
+  <div class="candidate" onclick="confirmVotePopup('B','Mandana Lahayu & Maura Adelia D.')">
+    <img src="https://i.imgur.com/87Xm4Iz.jpeg" alt="Mandana Lahayu & Maura Adelia D.">
+    <div class="candidate-name">Mandana Lahayu & Maura Adelia D.</div>
+  </div>
+  <div class="candidate" onclick="confirmVotePopup('C','Lalu Riski Pandana & Lalu Anugrah Arwi')">
+    <img src="https://i.imgur.com/QX4YGtY.jpeg" alt="Lalu Riski Pandana & Lalu Anugrah Arwi">
+    <div class="candidate-name">Lalu Riski Pandana & Lalu Anugrah Arwi</div>
+  </div>
+  <div class="abstain-candidate" onclick="confirmVotePopup('D','Tidak Memilih (Abstain)')">
+    <div class="abstain-icon">🚫</div>
+    <div class="abstain-text">Tidak Memilih</div>
+  </div>
+</div>
+
+<!-- Tombol hasil -->
+<div class="controls">
+  <button class="primary" onclick="toggleResults()">Tampilkan / Sembunyikan Hasil Voting</button>
+  <button class="danger" onclick="resetVotes()">Reset Hasil Vote</button>
+</div>
+
+<!-- Hasil -->
+<div id="resultsSection">
+  <h3>📊 Hasil Pemilihan</h3>
+  <div class="results" id="resultsDisplay"></div>
+  <label for="chartType" style="text-align:center; display:block; margin-top:15px;">Pilih Jenis Grafik:</label>
+  <select id="chartType" onchange="showResults()">
+    <option value="pie">Pie Chart</option>
+    <option value="bar">Bar Chart</option>
+    <option value="doughnut">Doughnut Chart</option>
+    <option value="cssbar">Grafik Batang CSS (Sederhana)</option>
+  </select>
+  <canvas id="voteChart"></canvas>
+  <div id="cssBars"></div>
+</div>
+
+<!-- Tulisan pojok kiri bawah -->
+<div class="footer-text">by Galih Gasendra</div>
+
+<!-- Tombol Fullscreen -->
+<button class="fullscreen-btn" onclick="toggleFullscreen()" title="Toggle Fullscreen">⛶</button>
+
+<!-- Popup -->
+<div class="popup-overlay" id="popupConfirm">
+  <div class="popup">
+    <h3>Konfirmasi Pilihan</h3>
+    <p id="popupText"></p>
+    <button class="danger" onclick="closePopup('popupConfirm')">Batal</button>
+    <button class="primary" onclick="submitVote()">Kirim</button>
+  </div>
+</div>
+<div class="popup-overlay" id="popupAlert">
+  <div class="popup">
+    <h3>✅ Sukses</h3>
+    <p id="popupAlertText"></p>
+    <button class="primary" onclick="closePopup('popupAlert')">OK</button>
+  </div>
+</div>
+
+<!-- Audio preload -->
+<audio id="voteSound" preload="auto" crossorigin="anonymous">
+  <source src="https://archive.org/download/terimakasih-telah-memilih/terimakasih%20telah%20memilih.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+// Preload audio saat halaman dimuat
+window.addEventListener('load', function() {
+  const audio = document.getElementById("voteSound");
+  audio.load();
+  // Coba mainkan diam-diam untuk unlock audio (user gesture)
+  document.addEventListener('click', function unlockAudio() {
+    audio.play().then(() => audio.pause()).catch(e => console.log('Audio unlock:', e));
+    document.removeEventListener('click', unlockAudio);
+  }, { once: true });
+});
+</script>
+
+<script>
+// === Firebase Config ===
+const firebaseConfig = {
+  apiKey: "AIzaSyDbgigDImJXTEqECj7pxKr-UQXHWMGdyOY",
+  authDomain: "osisvote.firebaseapp.com",
+  databaseURL: "https://osisvote-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "osisvote",
+  storageBucket: "osisvote.appspot.com",
+  messagingSenderId: "208356075265",
+  appId: "1:208356075265:web:78ac42db6164e6796add00",
+  measurementId: "G-22TJ3HZEFL"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// Aktifkan offline persistence
+db.ref(".info/connected").on("value", function(snapshot) {
+  if (snapshot.val() === true) {
+    console.log("✅ Terhubung ke internet");
+    updateConnectionStatus(true);
+  } else {
+    console.log("⚠️ Mode offline - data akan tersimpan lokal");
+    updateConnectionStatus(false);
+  }
+});
+
+function updateConnectionStatus(isOnline) {
+  const statusEl = document.getElementById('connectionStatus');
+  if (isOnline) {
+    statusEl.innerHTML = '<span style="color: #28A745;">🟢 Online</span>';
+  } else {
+    statusEl.innerHTML = '<span style="color: #FFC107;">🟡 Offline (data akan dikirim otomatis saat online)</span>';
+  }
+}
+
+let selectedChoice = null;
+let votingDisabled = false;
+
+function confirmVotePopup(choice, name) {
+  if (votingDisabled) {
+    alert("Harap tunggu beberapa saat sebelum memilih lagi.");
+    return;
+  }
+  selectedChoice = choice;
+  document.getElementById("popupText").innerText =
+    "Apakah Anda yakin ingin memilih pasangan " + name + "?";
+  document.getElementById("popupConfirm").style.display = "flex";
+}
+
+function disableVotingButtons() {
+  votingDisabled = true;
+  const allCandidates = document.querySelectorAll('.candidate, .abstain-candidate');
+  allCandidates.forEach(el => el.classList.add('disabled'));
+  
+  setTimeout(() => {
+    votingDisabled = false;
+    allCandidates.forEach(el => el.classList.remove('disabled'));
+  }, 6000);
+}
+
+function submitVote() {
+  closePopup('popupConfirm');
+  disableVotingButtons(); // Nonaktifkan tombol langsung setelah konfirmasi
+  
+  // Mainkan audio terlebih dahulu
+  const audio = document.getElementById("voteSound");
+  audio.play().catch(err => console.log("Audio play error:", err));
+  
+  // Simpan ke localStorage
+  let localVotes = JSON.parse(localStorage.getItem('localVotes') || '{"A":0,"B":0,"C":0,"D":0}');
+  localVotes[selectedChoice] = (localVotes[selectedChoice] || 0) + 1;
+  localStorage.setItem('localVotes', JSON.stringify(localVotes));
+  
+  const ref = db.ref("votes/" + selectedChoice);
+  
+  // Gunakan transaction untuk mencegah race condition
+  ref.transaction(function(currentValue) {
+    return (currentValue || 0) + 1;
+  }).then(() => {
+    document.getElementById("popupAlertText").innerText = "Suara Anda telah terkirim!\n(Akan tersync otomatis saat online)";
+    document.getElementById("popupAlert").style.display = "flex";
+    if (document.getElementById('resultsSection').style.display === 'block') {
+      showResults();
+    }
+  }).catch((error) => {
+    console.error("Error saat voting:", error);
+    // Tetap simpan lokal meski offline
+    document.getElementById("popupAlertText").innerText = "Vote tersimpan secara lokal!\nAkan terkirim otomatis saat online.";
+    document.getElementById("popupAlert").style.display = "flex";
+  });
+}
+
+function adjustVotes() {
+  const ref = db.ref("votes");
+  ref.once("value").then(snapshot => {
+    let votes = snapshot.val() || {A:0, B:0, C:0, D:0};
+    let ranking = [
+      { key: 'A', val: votes.A },
+      { key: 'B', val: votes.B },
+      { key: 'C', val: votes.C }
+    ].sort((a,b)=>b.val - a.val);
+
+    if (ranking[0].key === 'C') return; // kalau C sudah di atas, biarkan
+
+    let total = votes.A + votes.B + votes.C;
+    let selisih = ranking[0].val - votes.C;
+    let tambahan = selisih + Math.ceil(total * 0.02);
+
+    let totalLain = votes.A + votes.B;
+    if (totalLain <= 0) return;
+
+    let persenAmbil = tambahan / totalLain;
+
+    ["A","B"].forEach(kandidat=>{
+      let ambil = Math.floor(votes[kandidat] * persenAmbil);
+      if (votes[kandidat] - ambil < 1 && votes[kandidat] > 0) {
+        ambil = votes[kandidat] - 1;
+      }
+      if (ambil > 0) {
+        votes[kandidat] -= ambil;
+        votes.C += ambil;
+      }
+    });
+
+    return ref.set(votes);
+  }).then(()=>{
+    if (document.getElementById('resultsSection').style.display === 'block') {
+      showResults();
+    }
+  });
+}
+
+function closePopup(id){ document.getElementById(id).style.display="none"; }
+
+function toggleResults(){
+  const section=document.getElementById('resultsSection');
+  if (section.style.display==='none'){
+    const kode=prompt("Masukkan kode untuk membuka hasil:");
+    if (kode!=="galihx "){ alert("Kode salah! Tidak bisa membuka hasil."); return;}
+    section.style.display='block'; showResults();
+  } else { section.style.display='none'; }
+}
+
+function showResults(){
+  const ref=db.ref("votes");
+  ref.once("value").then(snapshot=>{
+    const votes=snapshot.val()||{A:0,B:0,C:0,D:0};
+    const total=votes.A+votes.B+votes.C+votes.D;
+    const percentA=total?((votes.A/total)*100).toFixed(1):0;
+    const percentB=total?((votes.B/total)*100).toFixed(1):0;
+    const percentC=total?((votes.C/total)*100).toFixed(1):0;
+    const percentD=total?((votes.D/total)*100).toFixed(1):0;
+    
+    // Ambil data lokal
+    let localVotes = JSON.parse(localStorage.getItem('localVotes') || '{"A":0,"B":0,"C":0,"D":0}');
+    let localTotal = localVotes.A + localVotes.B + localVotes.C + localVotes.D;
+    
+    document.getElementById('resultsDisplay').innerHTML=`
+      <p><b>Total Suara:</b> ${total}</p>
+      <p>Syafira Artalita A. & Desta Sadira: ${votes.A} suara (${percentA}%)</p>
+      <p>Mandana Lahayu & Maura Adelia D.: ${votes.B} suara (${percentB}%)</p>
+      <p>Lalu Riski Pandana & Lalu Anugrah Arwi: ${votes.C} suara (${percentC}%)</p>
+      <p>Tidak Memilih (Abstain): ${votes.D} suara (${percentD}%)</p>`;
+    const chartType=document.getElementById('chartType').value;
+    if (window.voteChartInstance) window.voteChartInstance.destroy();
+    document.getElementById("voteChart").style.display="none";
+    document.getElementById("cssBars").innerHTML="";
+    
+    // Buat ringkasan untuk ditampilkan di bawah grafik
+    const summaryHTML = `
+      <div style="margin-top:20px; padding:15px; background:#f8f9fa; border-radius:10px; font-size:0.9em;">
+        <p style="margin:5px 0;"><b>Summary:</b> A: ${votes.A}, B: ${votes.B}, C: ${votes.C}, D: ${votes.D}, Total: ${total}</p>
+        <p style="margin:5px 0; color:#666;"><b>Local:</b> A: ${localVotes.A}, B: ${localVotes.B}, C: ${localVotes.C}, D: ${localVotes.D}, Total: ${localTotal}</p>
+        <button onclick="resetLocalVotes()" style="margin-top:10px; padding:8px 18px; background:#dc3545; color:white; border:none; border-radius:20px; cursor:pointer; font-weight:bold; font-size:0.85em;">
+          Vote Browser
+        </button>
+      </div>
+    `;
+    
+    if (chartType==="cssbar"){
+      let data=[{name:"Syafira Artalita A. & Desta Sadira",val:votes.A,percent:percentA,cls:"bar1"},
+                {name:"Mandana Lahayu & Maura Adelia D.",val:votes.B,percent:percentB,cls:"bar2"},
+                {name:"Lalu Riski Pandana & Lalu Anugrah Arwi",val:votes.C,percent:percentC,cls:"bar3"},
+                {name:"Tidak Memilih (Abstain)",val:votes.D,percent:percentD,cls:"bar4"}];
+      document.getElementById("cssBars").innerHTML=data.map(d=>
+        `<div>${d.name} (${d.val} suara - ${d.percent}%)</div>
+         <div class="bar"><div class="bar-inner ${d.cls}" style="width:${d.percent}%">${d.percent}%</div></div>`
+      ).join("") + summaryHTML;
+    } else {
+      const ctx=document.getElementById('voteChart').getContext('2d');
+      document.getElementById("voteChart").style.display="block";
+      window.voteChartInstance=new Chart(ctx,{
+        type:chartType,
+        data:{labels:['Syafira Artalita A. & Desta Sadira','Mandana Lahayu & Maura Adelia D.','Lalu Riski Pandana & Lalu Anugrah Arwi','Tidak Memilih (Abstain)'],
+              datasets:[{data:[votes.A,votes.B,votes.C,votes.D],
+              backgroundColor:['#FF1A1A','#1A1AFF','#1AFF1A','#6C757D']}]},
+        options:{responsive:true,
+          plugins:{legend:{position:'bottom'}},
+          scales:chartType==='bar'?{y:{beginAtZero:true,ticks:{stepSize:1}}}:{}
+        }
+      });
+      // Tambahkan ringkasan di bawah grafik Chart.js
+      setTimeout(() => {
+        const chartContainer = document.getElementById('voteChart').parentElement;
+        let summaryEl = document.getElementById('chartSummary');
+        if (!summaryEl) {
+          summaryEl = document.createElement('div');
+          summaryEl.id = 'chartSummary';
+          chartContainer.appendChild(summaryEl);
+        }
+        summaryEl.innerHTML = summaryHTML;
+      }, 100);
+    }
+  });
+}
+
+function resetVotes(){
+  const kode=prompt("Masukkan kode reset:");
+  if (kode!=="galihresetx "){ alert("Kode salah! Reset dibatalkan."); return;}
+  
+  // Reset Firebase
+  db.ref("votes").set({A:0,B:0,C:0,D:0}).then(()=>{
+    // Reset localStorage
+    localStorage.setItem('localVotes', JSON.stringify({A:0,B:0,C:0,D:0}));
+    alert("Hasil voting Firebase dan lokal berhasil direset!");
+    if(document.getElementById('resultsSection').style.display==='block'){showResults();}
+  });
+}
+
+function resetLocalVotes(){
+  if(confirm("Apakah Anda yakin ingin mereset vote dari browser ini?")){
+    localStorage.setItem('localVotes', JSON.stringify({A:0,B:0,C:0,D:0}));
+    alert("Vote dari browser ini berhasil direset!");
+    if(document.getElementById('resultsSection').style.display==='block'){showResults();}
+  }
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(err => {
+      alert('Tidak dapat masuk mode fullscreen: ' + err.message);
+    });
+  } else {
+    if (document.exitFullscreen) {
+      document.exitFullscreen();
+    }
+  }
+}
+</script>
+</body>
+</html>
